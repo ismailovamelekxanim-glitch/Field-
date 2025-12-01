@@ -1,0 +1,85 @@
+"""
+well_trajectory_plot.py
+
+Simple standalone script that generates a 3D well trajectory
+using built-in survey data and the Minimum Curvature Method.
+
+You can run it with:
+    python well_trajectory_plot.py
+"""
+
+import numpy as np
+import matplotlib.pyplot as plt
+from mpl_toolkits.mplot3d import Axes3D
+
+
+# ------------------------------------------------------------
+# 1) BUILT-IN SURVEY DATA (Replace later with your real survey)
+# ------------------------------------------------------------
+MD   = np.array([0, 200, 400, 600, 800, 1000, 1500, 2000, 2500, 3000, 3500, 4000])
+Incl = np.array([0, 2, 5, 10, 20, 30, 45, 60, 70, 80, 85, 88])       # degrees
+Azi  = np.array([0, 20, 30, 40, 45, 60, 90, 110, 130, 140, 150, 160]) # degrees
+
+# Convert to radians
+I = np.radians(Incl)
+A = np.radians(Azi)
+
+
+# ------------------------------------------------------------
+# 2) MINIMUM CURVATURE METHOD → EAST, NORTH, TVD
+# ------------------------------------------------------------
+north = [0.0]
+east  = [0.0]
+tvd   = [0.0]
+
+for i in range(1, len(MD)):
+    dMD = MD[i] - MD[i - 1]
+
+    I1, I2 = I[i-1], I[i]
+    A1, A2 = A[i-1], A[i]
+
+    # Dogleg calculation
+    dogleg = np.arccos(
+        np.sin(I1)*np.sin(I2) +
+        np.cos(I1)*np.cos(I2)*np.cos(A2 - A1)
+    )
+
+    # Ratio factor
+    rf = 1 if dogleg == 0 else (2 / dogleg) * np.tan(dogleg / 2)
+
+    # Northing
+    north.append(
+        north[-1] + (dMD / 2) *
+        (np.sin(I1)*np.sin(A1) + np.sin(I2)*np.sin(A2)) * rf
+    )
+
+    # Easting
+    east.append(
+        east[-1] + (dMD / 2) *
+        (np.sin(I1)*np.cos(A1) + np.sin(I2)*np.cos(A2)) * rf
+    )
+
+    # True Vertical Depth
+    tvd.append(
+        tvd[-1] + (dMD / 2) *
+        (np.cos(I1) + np.cos(I2)) * rf
+    )
+
+
+# ------------------------------------------------------------
+# 3) PLOT 3D WELL TRAJECTORY
+# ------------------------------------------------------------
+fig = plt.figure(figsize=(10, 7))
+ax = fig.add_subplot(111, projection="3d")
+
+ax.plot(east, north, -np.array(tvd), linewidth=3, color="blue")
+
+ax.set_xlabel("East (m)")
+ax.set_ylabel("North (m)")
+ax.set_zlabel("TVD (m)")
+ax.set_title("3D Well Trajectory (Minimum Curvature)")
+
+ax.view_init(elev=20, azim=140)   # camera angle
+
+plt.tight_layout()
+plt.show()
